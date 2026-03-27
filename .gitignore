@@ -1,0 +1,34 @@
+# 生成的分发文件
+dist/
+*.exe
+*.spec
+build/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# 虚拟环境
+venv/
+env/
+ENV/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# 系统文件
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 测试生成的文件
+output.docx
+output.pdf
+output.html
