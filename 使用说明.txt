@@ -1,0 +1,47 @@
+md_converter 使用说明
+====================
+
+一、准备文件
+1. 请把以下文件放在同一个文件夹中：
+   - md_converter.exe
+   - input.md
+   - template.docx
+   - template.typ
+   - template.html.css
+   - template.html.header
+
+2. 编辑 input.md，填入你要转换的 Markdown 内容。
+
+二、开始转换
+1. 双击运行 md_converter.exe
+2. 根据提示选择输出格式：
+   - 1 = Word (.docx)
+   - 2 = PDF
+   - 3 = HTML
+   - 4 = 全部格式
+   - 5 = 退出
+
+三、输出结果
+转换完成后，输出文件会生成在当前目录：
+   - output.docx
+   - output.pdf
+   - output.html
+
+四、模板说明
+- template.docx：Word 样式模板
+- template.typ：PDF 样式模板
+- template.html.css：HTML 样式模板
+- template.html.header：HTML 页眉模板
+
+五、分发版说明
+这个版本已经内置 pandoc 和 typst：
+
+- 不需要在目标电脑另外安装 pandoc
+- 不需要在目标电脑另外安装 typst
+- 直接保留当前文件夹中的文件即可使用
+
+六、常见说明
+- 想改 Word 样式，就编辑 template.docx
+- 想改 PDF 样式，就编辑 template.typ
+- 想改 HTML 样式，就编辑 template.html.css 和 template.html.header
+- 如果 PDF 转换失败，优先检查 Markdown 内容、字体或模板是否有问题

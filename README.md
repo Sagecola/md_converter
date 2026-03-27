@@ -1,99 +1,145 @@
-# Markdown 转 Word 转换工具
+# Markdown to Document Converter
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+Windows 下的 Markdown 文档转换工具，支持导出为 Word（`.docx`）、PDF 和 HTML。
 
-一个简单易用的 Windows 工具，将 Markdown 文件转换为格式美观的 Word（.docx）文档。
+项目主脚本是 [md_converter.py](./md_converter.py)，不依赖第三方 Python 包；文档转换依赖 `pandoc`，PDF 导出额外依赖 `typst`。
 
-![演示](docs/demo.png)
+## 功能
 
-## ✨ 功能特点
+- 支持 `docx`、`pdf`、`html` 三种输出格式
+- 支持 `all`，一次顺序导出全部格式
+- 支持命令行模式和交互菜单模式
+- Word 输出使用 [template.docx](./template.docx)
+- PDF 输出使用 [template.typ](./template.typ)
+- HTML 输出使用 [template.html.css](./template.html.css) 和 [template.html.header](./template.html.header)
+- 提供一键打包脚本 [build_exe.bat](./build_exe.bat)，可将 `pandoc.exe` 和 `typst.exe` 一起打进单文件 exe
+- 提供分发版说明文件 [使用说明.txt](./使用说明.txt)，打包时会自动复制到 `dist/`
 
-- 🚀 **开箱即用** - 内置 Pandoc，无需额外安装依赖
-- 📝 **完美支持** Markdown 常用格式：
-  - 六级标题、粗体、斜体、删除线
-  - 有序/无序列表、任务清单
-  - 表格（含对齐方式）
-  - 代码块与行内代码
-  - 引用块
-  - LaTeX 数学公式
-  - 超链接与图片
-- 🎨 **可自定义样式** - 通过修改 Word 模板控制输出样式
-- 🇨🇳 **中文优化** - 模板针对中文排版习惯优化
+## 目录
 
-## 📥 下载使用
+```text
+md_converter/
+├─ md_converter.py
+├─ convert_md.bat
+├─ build_exe.bat
+├─ input.md
+├─ 使用说明.txt
+├─ template.docx
+├─ template.typ
+├─ template.html.css
+├─ template.html.header
+├─ README.md
+└─ dist/
+```
 
-### 方式一：下载 Release（推荐）
+## 运行方式
 
-访问 [Releases 页面](../../releases) 下载最新版本的 `md_to_word.zip`
-
-解压后双击 `md_to_word.exe` 即可使用。
-
-### 方式二：从源码运行
+直接运行 Python 脚本：
 
 ```bash
-# 克隆仓库
-git clone https://github.com/mouse233/md_to_word.git
-cd md_to_word
-
-# 运行（需要安装 Python 3.x 和 Pandoc）
-python md_to_word_converter.py
+python md_converter.py input.md docx
+python md_converter.py input.md pdf
+python md_converter.py input.md html
+python md_converter.py input.md all
 ```
 
-## 🚀 快速开始
-
-1. **编辑** `input.md` 文件，写入你的 Markdown 内容
-2. **双击**运行 `md_to_word.exe`
-3. **获取**生成的 `output.docx` 文件
-
-### 自定义样式
-
-如需使用自定义 Word 样式：
-
-1. 用 Microsoft Word 打开 `template.docx`
-2. 修改样式（标题、正文、表格、列表等）
-3. 保存后，生成的文档将自动应用该样式
-
-## 📁 文件说明
-
-```
-md_to_word/
-├── md_to_word.exe            # 主程序（双击运行）
-├── input.md                  # 输入的 Markdown 文件
-├── output.docx               # 生成的 Word 文档（自动生成）
-├── template.docx             # Word 样式模板（可选）
-└── 使用说明.txt              # 详细使用说明
-```
-
-## 🙏 致谢
-
-本项目的 Word 模板样式参考了 [Achuan-2/pandoc_docx_template](https://github.com/Achuan-2/pandoc_docx_template) 开源项目，感谢作者详细分享的 Pandoc 模板制作教程！
-
-## 🔨 自行构建
-
-如需自行打包 exe：
+不带参数运行时，会进入交互菜单：
 
 ```bash
-# 安装依赖
-pip install pyinstaller
-
-# 进入打包目录
-cd dist
-
-# 打包（需先将 pandoc.exe 复制到 dist 目录）
-pyinstaller --onefile --name "md_to_word" \
-  --add-data "pandoc.exe;." \
-  --add-data "template.docx;." \
-  md_to_word_converter.py
+python md_converter.py
 ```
 
-## 📄 许可证
+也可以双击运行：
 
-本项目采用 [MIT License](LICENSE) 开源许可证。
+```text
+convert_md.bat
+```
 
-## 🤝 贡献
+## 输出规则
 
-欢迎 Issue 和 PR！如果你在使用过程中遇到问题，或者有改进建议，请随时提出。
+- 输出文件默认生成在输入 Markdown 文件所在目录
+- 输出文件名固定为 `output.docx`、`output.pdf`、`output.html`
+- HTML 导出默认包含目录（`--toc`）
 
----
+## 依赖
 
-**祝使用愉快！** 🎉
+源码运行时：
+
+- Python 3.x
+- Pandoc
+- Typst，仅 PDF 导出需要
+
+打包 EXE 时：
+
+- PyInstaller
+- `pandoc.exe`
+- `typst.exe`
+
+## 外部工具查找顺序
+
+`pandoc.exe` 查找顺序：
+
+1. 程序目录
+2. `tools` 子目录
+3. PyInstaller 单文件模式的临时解包目录
+4. `D:\Pandoc\pandoc.exe`
+5. `PATH`
+
+`typst.exe` 查找顺序：
+
+1. 程序目录
+2. `tools` 子目录
+3. PyInstaller 单文件模式的临时解包目录
+4. `D:\typst\typst.exe`
+5. `PATH`
+
+## 打包 EXE
+
+推荐直接使用项目内置脚本：
+
+```bash
+build_exe.bat
+```
+
+`build_exe.bat` 会自动：
+
+- 查找 `pandoc.exe`
+- 查找 `typst.exe`
+- 使用 PyInstaller 生成单文件 `dist/md_converter.exe`
+- 将模板文件一并打包
+- 复制 `input.md` 到 `dist/`
+- 复制 `使用说明.txt` 到 `dist/`
+
+默认查找位置：
+
+1. 项目根目录
+2. `tools` 子目录
+3. 系统 `PATH`
+
+如果你想手动打包，也可以使用：
+
+```bash
+pyinstaller --clean --noconfirm --onefile --name "md_converter" ^
+  --add-binary "pandoc.exe;." ^
+  --add-binary "typst.exe;." ^
+  --add-data "template.docx;." ^
+  --add-data "template.typ;." ^
+  --add-data "template.html.css;." ^
+  --add-data "template.html.header;." ^
+  md_converter.py
+```
+
+## 分发说明
+
+如果使用 `build_exe.bat` 打包完成，可以直接分发 `dist` 目录中的文件。
+
+- [md_converter.exe](./dist/md_converter.exe) 为单文件程序
+- 对方机器不需要额外安装 Pandoc
+- 对方机器不需要额外安装 Typst
+- 只要保留 `dist` 目录中的模板、输入文件和说明文件即可直接使用
+
+## 备注
+
+- PDF 转换通过 `pandoc + typst` 完成
+- HTML 样式面向浏览器阅读场景，和 Word / PDF 模板互不影响
+- 如果 Markdown 未设置标题元数据，Pandoc 生成 HTML 时会提示默认使用 `input` 作为页面标题
