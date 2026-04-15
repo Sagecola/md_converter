@@ -53,9 +53,27 @@ if exist "%SCRIPT_DIR%input.md" (
     copy /Y "%SCRIPT_DIR%input.md" "%DIST_DIR%\input.md" >nul
 )
 
-if exist "%SCRIPT_DIR%使用说明.txt" (
-    copy /Y "%SCRIPT_DIR%使用说明.txt" "%DIST_DIR%\使用说明.txt" >nul
+if exist "%SCRIPT_DIR%template.docx" (
+    copy /Y "%SCRIPT_DIR%template.docx" "%DIST_DIR%\template.docx" >nul
 )
+
+if exist "%SCRIPT_DIR%template.typ" (
+    copy /Y "%SCRIPT_DIR%template.typ" "%DIST_DIR%\template.typ" >nul
+)
+
+if exist "%SCRIPT_DIR%template.html.css" (
+    copy /Y "%SCRIPT_DIR%template.html.css" "%DIST_DIR%\template.html.css" >nul
+)
+
+if exist "%SCRIPT_DIR%template.html.header" (
+    copy /Y "%SCRIPT_DIR%template.html.header" "%DIST_DIR%\template.html.header" >nul
+)
+
+for %%F in ("%SCRIPT_DIR%*.txt") do (
+    copy /Y "%%~fF" "%DIST_DIR%\%%~nxF" >nul
+)
+
+call :cleanup_temp
 
 echo.
 echo Build completed: "%DIST_DIR%\md_converter.exe"
@@ -96,6 +114,12 @@ echo   1. project root
 echo   2. tools subfolder
 echo   3. system PATH
 goto :end_error
+
+:cleanup_temp
+if exist "%SCRIPT_DIR%build" rmdir /s /q "%SCRIPT_DIR%build"
+if exist "%SCRIPT_DIR%__pycache__" rmdir /s /q "%SCRIPT_DIR%__pycache__"
+if exist "%SCRIPT_DIR%md_converter.spec" del /q "%SCRIPT_DIR%md_converter.spec"
+goto :eof
 
 :end_error
 echo.

@@ -100,6 +100,40 @@ def get_template_path(file_name):
     )
 
 
+def create_inline_html_header(css_template, output_html_file):
+    """
+    生成用于内联 HTML 样式的临时头部文件。
+    参数:
+    css_template (str): CSS 模板文件路径。
+    output_html_file (str): HTML 输出文件路径，用于生成临时文件名。
+    返回:
+    str: 临时头部文件路径；失败时返回空字符串。
+    """
+    if not css_template:
+        print("错误: 未找到 HTML 样式模板 template.html.css。")
+        return ""
+    if not os.path.exists(css_template):
+        print(f"错误: HTML 样式模板不存在: {css_template}")
+        return ""
+
+    temp_header_name = f".{os.path.splitext(os.path.basename(output_html_file))[0]}_inline_style.html"
+    temp_header_path = os.path.join(os.path.dirname(os.path.abspath(output_html_file)), temp_header_name)
+
+    try:
+        with open(css_template, "r", encoding="utf-8") as css_file:
+            css_content = css_file.read()
+
+        with open(temp_header_path, "w", encoding="utf-8") as temp_header_file:
+            temp_header_file.write("<style>\n")
+            temp_header_file.write(css_content)
+            temp_header_file.write("\n</style>\n")
+
+        return temp_header_path
+    except Exception as error:
+        print(f"错误: 生成 HTML 内联样式失败: {error}")
+        return ""
+
+
 PANDOC_EXE = find_executable(
     "pandoc.exe",
     [
@@ -269,27 +303,38 @@ def convert_markdown_to_html(input_md_file, output_html_file, css_template, head
         print("错误: 未找到 HTML 页眉模板 template.html.header。")
         return False
 
-    command = [
-        PANDOC_EXE,
-        "--standalone",
-        "--toc",
-        "--mathjax",
-        "--css",
-        css_template,
-        "--include-before-body",
-        header_template,
-        input_md_file,
-        "-o",
-        output_html_file,
-    ]
-
-    if not run_command(command):
+    inline_header_template = create_inline_html_header(css_template, output_html_file)
+    if not inline_header_template:
         return False
+
+    try:
+        command = [
+            PANDOC_EXE,
+            "--standalone",
+            "--toc",
+            "--mathjax",
+            "--include-in-header",
+            inline_header_template,
+            "--include-before-body",
+            header_template,
+            input_md_file,
+            "-o",
+            output_html_file,
+        ]
+
+        if not run_command(command):
+            return False
+    finally:
+        if os.path.exists(inline_header_template):
+            try:
+                os.remove(inline_header_template)
+            except Exception as error:
+                print(f"警告: 无法删除临时样式文件 {inline_header_template}: {error}")
 
     print("\n转换成功！")
     print(f"输入文件: {input_md_file}")
     print(f"输出文件: {output_html_file}")
-    print(f"使用 CSS 模板: {css_template}")
+    print("使用 CSS 模板: 已内联到 HTML")
     print(f"使用页眉模板: {header_template}")
     return True
 

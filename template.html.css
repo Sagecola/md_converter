@@ -37,6 +37,8 @@ html {
 
 body {
   margin: 0;
+  max-width: none;
+  width: 100%;
   padding: 1.5rem 2rem 2rem calc(var(--toc-width) + 2.75rem);
   font-family: var(--body-font);
   font-size: 12pt;
@@ -377,6 +379,7 @@ img {
   body > *:not(nav#TOC) {
     max-width: none;
     margin-left: 0;
+    margin-right: 0;
   }
 
   nav#TOC {
