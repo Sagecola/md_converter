@@ -1,0 +1,413 @@
+/* HTML style template inspired by the Typora Vue theme */
+
+@page {
+  size: A4;
+  margin: 2cm 2.2cm;
+}
+
+:root {
+  --bg-color: #ffffff;
+  --panel-color: #fafafa;
+  --panel-hover: #f4f4f4;
+  --border-color: #e5e5e5;
+  --border-soft: #eeeeee;
+  --text-color: #34495e;
+  --text-muted: #7f8c8d;
+  --heading-color: #2c3e50;
+  --accent-color: #42b983;
+  --accent-soft: rgba(66, 185, 131, 0.12);
+  --code-inline-color: #e96900;
+  --code-bg-color: #f8f8f8;
+  --mono-font: "JetBrains Mono", "Consolas", monospace;
+  --body-font: "Times New Roman", "Noto Serif SC", "Microsoft YaHei", serif;
+  --content-width: 860px;
+  --toc-width: 250px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 16px;
+  background: var(--bg-color);
+}
+
+body {
+  margin: 0;
+  max-width: none;
+  width: 100%;
+  padding: 1.5rem 2rem 2rem calc(var(--toc-width) + 2.75rem);
+  font-family: var(--body-font);
+  font-size: 12pt;
+  line-height: 1.6;
+  color: var(--text-color);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+  background: var(--bg-color);
+}
+
+body > *:not(nav#TOC) {
+  max-width: var(--content-width);
+  width: 100%;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+main,
+.body,
+body > div[role="main"] {
+  max-width: 100%;
+}
+
+nav#TOC {
+  position: fixed;
+  left: 1rem;
+  top: 1.25rem;
+  width: var(--toc-width);
+  max-height: calc(100vh - 2.5rem);
+  overflow-y: auto;
+  padding: 0.25rem 0.25rem 0.25rem 0;
+  font-size: 0.9rem;
+}
+
+nav#TOC::before {
+  content: "目录";
+  display: block;
+  margin-bottom: 0.6rem;
+  padding: 0 0.35rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+nav#TOC > ul {
+  margin: 0;
+  padding-left: 0;
+}
+
+nav#TOC ul {
+  list-style: none;
+  margin: 0;
+  padding-left: 0.9rem;
+}
+
+nav#TOC > ul > li {
+  padding-left: 0;
+}
+
+nav#TOC > ul > li > a:first-child {
+  display: none;
+}
+
+nav#TOC li {
+  margin: 0.12rem 0;
+}
+
+nav#TOC a {
+  display: block;
+  padding: 0.18rem 0.35rem;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  text-decoration: none;
+  transition: color 0.16s ease, background-color 0.16s ease;
+}
+
+nav#TOC a:hover {
+  color: var(--accent-color);
+  background: transparent;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.2rem;
+  padding: 0 0 0.85rem;
+  color: var(--text-muted);
+  font-size: 0.92rem;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.header-brand {
+  color: var(--accent-color);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.header-meta {
+  color: var(--accent-color);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  position: relative;
+  margin-top: 1rem;
+  margin-bottom: 1rem;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--heading-color);
+}
+
+h1 {
+  margin-top: 0.4rem;
+  padding-bottom: 0.35rem;
+  font-size: 2.2rem;
+  line-height: 1.3;
+  text-align: center;
+}
+
+h2 {
+  margin: 2.1rem 0 1rem;
+  padding-bottom: 0.5em;
+  font-size: 1.75rem;
+  line-height: 1.225;
+  border-bottom: 1px solid #dddddd;
+}
+
+h3 {
+  margin: 1.35rem 0 0.55rem;
+  font-size: 1.4rem;
+  line-height: 1.43;
+}
+
+h4 {
+  font-size: 1.2rem;
+}
+
+h5,
+h6 {
+  font-size: 1rem;
+}
+
+h6 {
+  color: var(--text-muted);
+}
+
+p,
+blockquote,
+ul,
+ol,
+dl,
+table {
+  margin: 0.72em 0;
+}
+
+p {
+  text-indent: 0;
+  text-align: left;
+  line-height: 1.6;
+  word-spacing: 0.05rem;
+}
+
+a {
+  color: var(--accent-color);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+strong {
+  font-weight: 700;
+}
+
+em {
+  color: #4f6478;
+}
+
+ul,
+ol {
+  padding-left: 1.9rem;
+}
+
+li {
+  margin: 0.22rem 0;
+}
+
+li > ol,
+li > ul {
+  margin: 0;
+}
+
+li p {
+  margin: 0.15rem 0;
+}
+
+hr {
+  height: 2px;
+  margin: 1rem 0;
+  background-color: #e7e7e7;
+  border: 0;
+  overflow: hidden;
+}
+
+blockquote {
+  padding: 0.6rem 0.95rem;
+  border-left: 4px solid var(--accent-color);
+  color: var(--text-muted);
+  background-color: var(--accent-soft);
+}
+
+blockquote p {
+  margin: 0.35rem 0;
+}
+
+table {
+  width: 100%;
+  padding: 0;
+  border-collapse: collapse;
+  word-break: normal;
+}
+
+thead,
+table tr:nth-child(2n) {
+  background-color: var(--panel-color);
+}
+
+table tr {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid #dfe2e5;
+}
+
+th,
+td {
+  padding: 0.65rem 0.85rem;
+  text-align: left;
+  border: 1px solid #dfe2e5;
+}
+
+th {
+  font-weight: 700;
+  background-color: #f2f2f2;
+}
+
+pre {
+  margin: 1rem 0;
+  padding: 0.9rem 1rem;
+  overflow-x: auto;
+  border: 1px solid #f4f4f4;
+  border-radius: var(--radius-md);
+  background-color: var(--code-bg-color);
+  font-family: var(--mono-font);
+  font-size: 0.92rem;
+  line-height: 1.6;
+}
+
+code {
+  padding: 0.12em 0.35em;
+  border-radius: var(--radius-sm);
+  background-color: var(--code-bg-color);
+  color: var(--code-inline-color);
+  font-family: var(--mono-font);
+  font-size: 0.9em;
+}
+
+pre code {
+  padding: 0;
+  background-color: transparent;
+  color: inherit;
+  font-size: inherit;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 1rem auto;
+  border-radius: var(--radius-sm);
+}
+
+.math.display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.35rem 0;
+}
+
+.MathJax {
+  font-size: 1em !important;
+}
+
+@media print {
+  body {
+    display: block;
+    margin: 0;
+    padding: 0;
+    font-size: 12pt;
+    background: #ffffff;
+  }
+
+  .header,
+  nav#TOC {
+    display: none;
+  }
+
+  table,
+  pre {
+    page-break-inside: avoid;
+  }
+
+  pre {
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    border-color: #eeeeee;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+}
+
+@media screen and (max-width: 1080px) {
+  body {
+    padding: 1rem 1.1rem 2rem;
+  }
+
+  body > *:not(nav#TOC) {
+    max-width: none;
+    margin-left: 0;
+    margin-right: 0;
+  }
+
+  nav#TOC {
+    position: static;
+    width: auto;
+    max-height: none;
+  }
+}
+
+@media screen and (max-width: 640px) {
+  html {
+    font-size: 15px;
+  }
+
+  .header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  h1 {
+    font-size: 1.9rem;
+  }
+
+  h2 {
+    font-size: 1.5rem;
+  }
+
+  h3 {
+    font-size: 1.25rem;
+  }
+}

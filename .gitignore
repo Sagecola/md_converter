@@ -30,3 +30,5 @@ desktop.ini
 
 # 测试生成的文件
 output.docx
+output.pdf
+output.html
