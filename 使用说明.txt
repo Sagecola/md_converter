@@ -44,4 +44,7 @@ md_converter 使用说明
 - 想改 Word 样式，就编辑 template.docx
 - 想改 PDF 样式，就编辑 template.typ
 - 想改 HTML 样式，就编辑 template.html.css 和 template.html.header
+- Markdown 中的本地图片请使用相对路径，并与 input.md 放在同一目录或子目录中
+- Typora 生成的 <img style="zoom:..."> 图片会在转换时自动适配 Word、PDF 和 HTML
+- HTML 输出会自动内嵌图片，单独发送 output.html 到其他电脑也能正常显示
 - 如果 PDF 转换失败，优先检查 Markdown 内容、字体或模板是否有问题

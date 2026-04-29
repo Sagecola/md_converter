@@ -1,4 +1,6 @@
+from html.parser import HTMLParser
 import os
+import re
 import subprocess
 import sys
 
@@ -160,14 +162,58 @@ REFERENCE_TEMPLATE = get_template_path("template.docx")
 TYPST_TEMPLATE = get_template_path("template.typ")
 HTML_CSS_TEMPLATE = get_template_path("template.html.css")
 HTML_HEADER_TEMPLATE = get_template_path("template.html.header")
+TARGET_CONTENT_WIDTH_PX = 860
 
 
-def run_command(command):
+class ImgTagParser(HTMLParser):
+    """
+    解析单个 HTML img 标签。
+
+    参数:
+    无。
+
+    返回:
+    无。
+    """
+    def __init__(self):
+        super().__init__()
+        self.attrs = {}
+
+    def handle_starttag(self, tag, attrs):
+        """
+        处理开始标签。
+
+        参数:
+        tag (str): 标签名称。
+        attrs (list[tuple[str, str]]): 标签属性列表。
+
+        返回:
+        无。
+        """
+        if tag.lower() == "img" and not self.attrs:
+            self.attrs = {name.lower(): value or "" for name, value in attrs}
+
+    def handle_startendtag(self, tag, attrs):
+        """
+        处理自闭合标签。
+
+        参数:
+        tag (str): 标签名称。
+        attrs (list[tuple[str, str]]): 标签属性列表。
+
+        返回:
+        无。
+        """
+        self.handle_starttag(tag, attrs)
+
+
+def run_command(command, working_dir=None):
     """
     执行外部命令并打印输出。
 
     参数:
     command (list[str]): 要执行的命令及参数列表。
+    working_dir (str): 命令运行目录。
 
     返回:
     bool: 执行成功返回 True，否则返回 False。
@@ -181,6 +227,7 @@ def run_command(command):
             text=True,
             capture_output=True,
             encoding="utf-8",
+            cwd=working_dir,
         )
 
         if result.stdout:
@@ -206,6 +253,366 @@ def run_command(command):
     except Exception as error:
         print(f"发生未知错误: {error}")
         return False
+
+
+def get_resource_path(input_md_file):
+    """
+    获取 Pandoc 查找图片等资源的目录。
+
+    参数:
+    input_md_file (str): 输入 Markdown 文件路径。
+
+    返回:
+    str: 输入 Markdown 文件所在目录。
+    """
+    return os.path.dirname(os.path.abspath(input_md_file))
+
+
+def get_pandoc_resource_args(input_md_file):
+    """
+    生成 Pandoc 资源查找参数。
+
+    参数:
+    input_md_file (str): 输入 Markdown 文件路径。
+
+    返回:
+    list[str]: Pandoc 参数列表。
+    """
+    return ["--resource-path", "."]
+
+
+def get_pandoc_input_arg(temp_md_file):
+    """
+    获取传给 Pandoc 的输入文件参数。
+
+    参数:
+    temp_md_file (str): 临时 Markdown 文件路径。
+
+    返回:
+    str: 临时 Markdown 文件名。
+    """
+    return os.path.basename(temp_md_file)
+
+
+def format_markdown_link_destination(src):
+    """
+    格式化 Markdown 图片链接地址。
+
+    参数:
+    src (str): 图片路径或 URL。
+
+    返回:
+    str: 可用于 Markdown 图片语法的链接地址。
+    """
+    if re.search(r"[\s()<>]", src):
+        return f"<{src.replace('>', '%3E')}>"
+    return src
+
+
+def format_typst_string(value):
+    """
+    格式化 Typst 字符串。
+
+    参数:
+    value (str): 原始字符串。
+
+    返回:
+    str: Typst 字符串内容。
+    """
+    return value.replace("\\", "/").replace('"', '\\"')
+
+
+def escape_typst_content(value):
+    """
+    转义 Typst 内容文本。
+
+    参数:
+    value (str): 原始文本。
+
+    返回:
+    str: 转义后的 Typst 内容文本。
+    """
+    return (
+        value.replace("\\", "\\\\")
+        .replace("#", "\\#")
+        .replace("[", "\\[")
+        .replace("]", "\\]")
+    )
+
+
+def extract_zoom_value(style):
+    """
+    从 Typora img style 中提取 zoom 倍率。
+
+    参数:
+    style (str): HTML style 属性。
+
+    返回:
+    float: zoom 倍率；未找到则返回 0。
+    """
+    match = re.search(r"(?:^|;)\s*zoom\s*:\s*([0-9.]+)\s*(%)?", style, re.IGNORECASE)
+    if not match:
+        return 0
+
+    zoom_value = match.group(1).rstrip(".")
+    if not zoom_value:
+        return 0
+
+    try:
+        numeric_zoom = float(zoom_value)
+    except ValueError:
+        return 0
+
+    if match.group(2):
+        return numeric_zoom / 100
+    return numeric_zoom
+
+
+def get_local_image_size(src, base_dir):
+    """
+    获取本地图片尺寸。
+
+    参数:
+    src (str): 图片路径。
+    base_dir (str): Markdown 文件所在目录。
+
+    返回:
+    tuple[int, int]: 图片宽度和高度；读取失败时返回 (0, 0)。
+    """
+    if re.match(r"^[a-z][a-z0-9+.-]*:", src, re.IGNORECASE):
+        return 0, 0
+
+    normalized_src = src.replace("/", os.sep)
+    image_path = normalized_src
+    if not os.path.isabs(image_path):
+        image_path = os.path.join(base_dir, image_path)
+
+    image_path = os.path.abspath(image_path)
+    if not os.path.exists(image_path):
+        return 0, 0
+
+    try:
+        with open(image_path, "rb") as image_file:
+            header = image_file.read(32)
+
+            if header.startswith(b"\x89PNG\r\n\x1a\n"):
+                return int.from_bytes(header[16:20], "big"), int.from_bytes(header[20:24], "big")
+
+            if header.startswith(b"\xff\xd8"):
+                image_file.seek(2)
+                while True:
+                    marker_start = image_file.read(1)
+                    if not marker_start:
+                        break
+                    if marker_start != b"\xff":
+                        continue
+
+                    marker = image_file.read(1)
+                    while marker == b"\xff":
+                        marker = image_file.read(1)
+                    if marker in [b"\xd8", b"\xd9"]:
+                        continue
+
+                    length_bytes = image_file.read(2)
+                    if len(length_bytes) != 2:
+                        break
+                    segment_length = int.from_bytes(length_bytes, "big")
+
+                    if marker in [
+                        b"\xc0",
+                        b"\xc1",
+                        b"\xc2",
+                        b"\xc3",
+                        b"\xc5",
+                        b"\xc6",
+                        b"\xc7",
+                        b"\xc9",
+                        b"\xca",
+                        b"\xcb",
+                        b"\xcd",
+                        b"\xce",
+                        b"\xcf",
+                    ]:
+                        segment = image_file.read(5)
+                        if len(segment) != 5:
+                            break
+                        return int.from_bytes(segment[3:5], "big"), int.from_bytes(segment[1:3], "big")
+
+                    image_file.seek(segment_length - 2, os.SEEK_CUR)
+    except Exception:
+        return 0, 0
+
+    return 0, 0
+
+
+def calculate_image_width(src, style, width_attr, base_dir):
+    """
+    根据 Typora zoom 和图片尺寸计算 Pandoc 图片宽度。
+
+    参数:
+    src (str): 图片路径。
+    style (str): HTML style 属性。
+    width_attr (str): HTML width 属性。
+    base_dir (str): Markdown 文件所在目录。
+
+    返回:
+    str: Pandoc 图片 width 属性；无法计算时返回空字符串。
+    """
+    zoom = extract_zoom_value(style)
+    image_width, _ = get_local_image_size(src, base_dir)
+
+    if zoom > 0 and image_width > 0:
+        width_percent = image_width * zoom / TARGET_CONTENT_WIDTH_PX * 100
+        width_percent = min(max(width_percent, 15), 100)
+        return f"{width_percent:g}%"
+
+    if zoom > 0:
+        width_percent = zoom * 100
+        if width_percent < 30:
+            width_percent *= 3
+        width_percent = min(max(width_percent, 15), 100)
+        return f"{width_percent:g}%"
+
+    return width_attr.strip()
+
+
+def convert_center_tag_to_typst(match):
+    """
+    将 HTML center 标签转换为 Typst 居中块。
+
+    参数:
+    match (re.Match): center 标签匹配结果。
+
+    返回:
+    str: Typst 原生居中块。
+    """
+    center_text = re.sub(r"\s+", " ", match.group(1)).strip()
+    if not center_text:
+        return ""
+    return f'\n```{{=typst}}\n#align(center)[{escape_typst_content(center_text)}]\n```\n'
+
+
+def convert_img_tag_to_markdown(match, base_dir, output_format):
+    """
+    将 Typora 生成的 img 标签转换为 Pandoc Markdown 图片语法。
+
+    参数:
+    match (re.Match): img 标签匹配结果。
+    base_dir (str): Markdown 文件所在目录。
+    output_format (str): 输出格式。
+
+    返回:
+    str: Markdown 图片语法；无法解析时返回原标签。
+    """
+    img_tag = match.group(0)
+    parser = ImgTagParser()
+
+    try:
+        parser.feed(img_tag)
+    except Exception:
+        return img_tag
+
+    src = parser.attrs.get("src", "").strip()
+    if not src:
+        return img_tag
+
+    width = calculate_image_width(
+        src,
+        parser.attrs.get("style", ""),
+        parser.attrs.get("width", ""),
+        base_dir,
+    )
+
+    if output_format == "pdf":
+        width_arg = f", width: {width}" if width else ""
+        typst_src = format_typst_string(src)
+        return f'\n```{{=typst}}\n#align(center)[#image("{typst_src}"{width_arg})]\n```\n'
+
+    markdown_image = f"![]({format_markdown_link_destination(src)})"
+    if width:
+        markdown_image = f"{markdown_image}{{width={width}}}"
+    return markdown_image
+
+
+def create_preprocessed_markdown(input_md_file, output_file, output_format):
+    """
+    生成转换专用的临时 Markdown 文件。
+
+    参数:
+    input_md_file (str): 输入 Markdown 文件路径。
+    output_file (str): 输出文件路径，用于生成临时文件名。
+    output_format (str): 输出格式。
+
+    返回:
+    str: 临时 Markdown 文件路径；失败时返回空字符串。
+    """
+    temp_base_name = os.path.basename(output_file).replace(" ", "_")
+    temp_md_name = f".{temp_base_name}_pandoc_input.md"
+    temp_md_path = os.path.join(os.path.dirname(os.path.abspath(output_file)), temp_md_name)
+
+    try:
+        with open(input_md_file, "r", encoding="utf-8") as input_file:
+            markdown_content = input_file.read()
+
+        base_dir = get_resource_path(input_md_file)
+        normalized_format = output_format.lower()
+        converted_content = re.sub(
+            r"<img\b[^>]*>",
+            lambda match: convert_img_tag_to_markdown(match, base_dir, normalized_format),
+            markdown_content,
+            flags=re.IGNORECASE,
+        )
+
+        if normalized_format == "pdf":
+            converted_content = re.sub(
+                r"<center>\s*(.*?)\s*</center>",
+                convert_center_tag_to_typst,
+                converted_content,
+                flags=re.IGNORECASE | re.DOTALL,
+            )
+
+        with open(temp_md_path, "w", encoding="utf-8") as temp_md_file:
+            temp_md_file.write(converted_content)
+
+        return temp_md_path
+    except Exception as error:
+        print(f"错误: 生成临时 Markdown 文件失败: {error}")
+        return ""
+
+
+def get_temp_typ_path(output_pdf_file):
+    """
+    获取 PDF 转换使用的临时 Typst 文件路径。
+
+    参数:
+    output_pdf_file (str): PDF 输出文件路径。
+
+    返回:
+    str: 临时 Typst 文件路径。
+    """
+    temp_base_name = os.path.basename(output_pdf_file).replace(" ", "_")
+    temp_typ_name = f".{temp_base_name}_pandoc_output.typ"
+    return os.path.join(os.path.dirname(os.path.abspath(output_pdf_file)), temp_typ_name)
+
+
+def remove_temp_file(file_path, file_label):
+    """
+    删除临时文件。
+
+    参数:
+    file_path (str): 临时文件路径。
+    file_label (str): 临时文件说明。
+
+    返回:
+    bool: 删除成功或文件不存在返回 True，否则返回 False。
+    """
+    if file_path and os.path.exists(file_path):
+        try:
+            os.remove(file_path)
+        except Exception as error:
+            print(f"警告: 无法删除{file_label} {file_path}: {error}")
+            return False
+    return True
 
 
 def get_output_path(input_md_file, output_format):
@@ -261,18 +668,26 @@ def convert_markdown_to_word(input_md_file, output_docx_file, reference_doc_temp
         print("错误: 未找到 Word 模板 template.docx。")
         return False
 
-    command = [
-        PANDOC_EXE,
-        "--reference-doc",
-        reference_doc_template,
-        "-s",
-        input_md_file,
-        "-o",
-        output_docx_file,
-    ]
-
-    if not run_command(command):
+    temp_md_file = create_preprocessed_markdown(input_md_file, output_docx_file, "docx")
+    if not temp_md_file:
         return False
+
+    try:
+        command = [
+            PANDOC_EXE,
+            "--reference-doc",
+            reference_doc_template,
+            *get_pandoc_resource_args(input_md_file),
+            "-s",
+            get_pandoc_input_arg(temp_md_file),
+            "-o",
+            output_docx_file,
+        ]
+
+        if not run_command(command, get_resource_path(input_md_file)):
+            return False
+    finally:
+        remove_temp_file(temp_md_file, "临时 Markdown 文件")
 
     print("\n转换成功！")
     print(f"输入文件: {input_md_file}")
@@ -306,30 +721,33 @@ def convert_markdown_to_html(input_md_file, output_html_file, css_template, head
     inline_header_template = create_inline_html_header(css_template, output_html_file)
     if not inline_header_template:
         return False
+    temp_md_file = create_preprocessed_markdown(input_md_file, output_html_file, "html")
+    if not temp_md_file:
+        remove_temp_file(inline_header_template, "临时样式文件")
+        return False
 
     try:
         command = [
             PANDOC_EXE,
             "--standalone",
+            "--embed-resources",
             "--toc",
-            "--mathjax",
+            "--mathml",
+            *get_pandoc_resource_args(input_md_file),
             "--include-in-header",
             inline_header_template,
             "--include-before-body",
             header_template,
-            input_md_file,
+            get_pandoc_input_arg(temp_md_file),
             "-o",
             output_html_file,
         ]
 
-        if not run_command(command):
+        if not run_command(command, get_resource_path(input_md_file)):
             return False
     finally:
-        if os.path.exists(inline_header_template):
-            try:
-                os.remove(inline_header_template)
-            except Exception as error:
-                print(f"警告: 无法删除临时样式文件 {inline_header_template}: {error}")
+        remove_temp_file(inline_header_template, "临时样式文件")
+        remove_temp_file(temp_md_file, "临时 Markdown 文件")
 
     print("\n转换成功！")
     print(f"输入文件: {input_md_file}")
@@ -361,20 +779,40 @@ def convert_markdown_to_pdf(input_md_file, output_pdf_file, typst_template):
         print("请将 typst.exe 放在程序目录、tools 子目录，或确保 D:\\typst\\typst.exe 可用。")
         return False
 
-    command = [
-        PANDOC_EXE,
-        "--standalone",
-        "--pdf-engine",
-        TYPST_EXE,
-        "--template",
-        typst_template,
-        input_md_file,
-        "-o",
-        output_pdf_file,
-    ]
-
-    if not run_command(command):
+    temp_md_file = create_preprocessed_markdown(input_md_file, output_pdf_file, "pdf")
+    if not temp_md_file:
         return False
+
+    try:
+        temp_typ_file = get_temp_typ_path(output_pdf_file)
+        pandoc_command = [
+            PANDOC_EXE,
+            "--standalone",
+            "--to",
+            "typst",
+            "--template",
+            typst_template,
+            *get_pandoc_resource_args(input_md_file),
+            get_pandoc_input_arg(temp_md_file),
+            "-o",
+            os.path.basename(temp_typ_file),
+        ]
+
+        if not run_command(pandoc_command, get_resource_path(input_md_file)):
+            return False
+
+        typst_command = [
+            TYPST_EXE,
+            "compile",
+            os.path.basename(temp_typ_file),
+            output_pdf_file,
+        ]
+
+        if not run_command(typst_command, get_resource_path(input_md_file)):
+            return False
+    finally:
+        remove_temp_file(temp_md_file, "临时 Markdown 文件")
+        remove_temp_file(temp_typ_file, "临时 Typst 文件")
 
     print("\n转换成功！")
     print(f"输入文件: {input_md_file}")

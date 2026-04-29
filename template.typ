@@ -125,6 +125,11 @@
 #set list(indent: 2em)
 #set enum(indent: 2em)
 
+// 图片样式
+#show image: it => block(width: 100%)[
+  #align(center)[#it]
+]
+
 // 表格样式
 #set table(
   stroke: 0.5pt,
