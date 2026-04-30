@@ -476,6 +476,146 @@ def calculate_image_width(src, style, width_attr, base_dir):
     return width_attr.strip()
 
 
+def count_table_columns(table_text):
+    """
+    统计 Markdown 表格的列数。
+
+    参数:
+    table_text (str): Markdown 表格文本。
+
+    返回:
+    int: 表格列数。
+    """
+    lines = table_text.strip().split('\n')
+    for line in lines:
+        line = line.strip()
+        if line.startswith('|') and '|' in line[1:]:
+            cells = [c.strip() for c in line.split('|')[1:-1] if c.strip()]
+            if cells and not all(c.startswith(':') and c.endswith(':') for c in cells if c):
+                return len(cells)
+    return 0
+
+
+def estimate_table_width(table_text):
+    """
+    估算 Markdown 表格的总内容宽度。
+    中文字符算 2 个宽度单位，其他字符算 1 个宽度单位。
+    返回所有列最大宽度之和。
+
+    参数:
+    table_text (str): Markdown 表格文本。
+
+    返回:
+    int: 估算的总宽度单位数。
+    """
+    lines = table_text.strip().split('\n')
+    col_max_widths = []
+    for line in lines:
+        line = line.strip()
+        if not line.startswith('|'):
+            continue
+        # 跳过分隔行 (|---|---|)
+        stripped = line.replace('|', '').replace('-', '').replace(':', '').strip()
+        if not stripped:
+            continue
+        cells = [c.strip() for c in line.split('|')[1:-1]]
+        for idx, cell in enumerate(cells):
+            width = 0
+            for ch in cell:
+                if '一' <= ch <= '鿿' or '　' <= ch <= '〿' or '＀' <= ch <= '￯':
+                    width += 2
+                else:
+                    width += 1
+            if idx >= len(col_max_widths):
+                col_max_widths.append(width)
+            else:
+                col_max_widths[idx] = max(col_max_widths[idx], width)
+    return sum(col_max_widths) if col_max_widths else 0
+
+
+def wrap_wide_tables_for_landscape(markdown_content, width_threshold=70):
+    """
+    检测宽表格并在前后插入 Typst 代码切换到横向页面。
+    根据表格内容总宽度判断是否需要横向，而非固定列数。
+    同时将表格前的 <center> 标题也包含在横向页面内。
+
+    参数:
+    markdown_content (str): Markdown 内容。
+    width_threshold (int): 触发横向的宽度阈值（中文字符算2，其他算1）。
+
+    返回:
+    str: 处理后的 Markdown 内容。
+    """
+    lines = markdown_content.split('\n')
+    result_lines = []
+    i = 0
+
+    while i < len(lines):
+        line = lines[i]
+
+        # 检测表格开始（连续的 | 开头的行）
+        if line.strip().startswith('|') and '|' in line.strip()[1:]:
+            table_lines = [line]
+            j = i + 1
+            while j < len(lines) and lines[j].strip().startswith('|'):
+                table_lines.append(lines[j])
+                j += 1
+
+            table_text = '\n'.join(table_lines)
+            table_width = estimate_table_width(table_text)
+
+            if table_width >= width_threshold:
+                # 检查前面是否有 <center> 标题需要一起放入横向页面
+                caption_lines = []
+                check_idx = len(result_lines) - 1
+                # 跳过空行，向上寻找 <center>...</center> 标题块
+                while check_idx >= 0 and check_idx >= len(result_lines) - 10:
+                    prev_line = result_lines[check_idx].strip()
+                    if prev_line.lower() == '</center>':
+                        # 找到 </center>，继续向上找到 <center>
+                        caption_lines.insert(0, result_lines.pop(check_idx))
+                        check_idx -= 1
+                        while check_idx >= 0:
+                            prev = result_lines[check_idx].strip()
+                            caption_lines.insert(0, result_lines.pop(check_idx))
+                            if prev.lower() == '<center>':
+                                break
+                            check_idx -= 1
+                        break
+                    elif prev_line == '':
+                        # 跳过空行继续向上搜索
+                        check_idx -= 1
+                        continue
+                    else:
+                        # 遇到非空非</center>行，停止搜索
+                        break
+                    check_idx -= 1
+
+                result_lines.append('```{=typst}')
+                result_lines.append('#set page(flipped: true, margin: (x: 1.5cm))')
+                result_lines.append('#set text(size: 10.5pt)')
+                result_lines.append('#set align(center)')
+                result_lines.append('```')
+                if caption_lines:
+                    result_lines.extend(caption_lines)
+                    result_lines.append('')
+                result_lines.extend(table_lines)
+                result_lines.append('```{=typst}')
+                result_lines.append('#set page(flipped: false, margin: (left: 3.175cm, right: 3.175cm))')
+                result_lines.append('#set text(size: 12pt)')
+                result_lines.append('#set align(start)')
+                result_lines.append('```')
+            else:
+                result_lines.extend(table_lines)
+
+            i = j
+        else:
+            result_lines.append(line)
+            i += 1
+
+    return '\n'.join(result_lines)
+
+
 def convert_center_tag_to_typst(match):
     """
     将 HTML center 标签转换为 Typst 居中块。
@@ -564,6 +704,7 @@ def create_preprocessed_markdown(input_md_file, output_file, output_format):
         )
 
         if normalized_format == "pdf":
+            converted_content = wrap_wide_tables_for_landscape(converted_content)
             converted_content = re.sub(
                 r"<center>\s*(.*?)\s*</center>",
                 convert_center_tag_to_typst,
@@ -593,6 +734,127 @@ def get_temp_typ_path(output_pdf_file):
     temp_base_name = os.path.basename(output_pdf_file).replace(" ", "_")
     temp_typ_name = f".{temp_base_name}_pandoc_output.typ"
     return os.path.join(os.path.dirname(os.path.abspath(output_pdf_file)), temp_typ_name)
+
+
+def postprocess_typst_for_landscape_tables(typst_content):
+    """
+    后处理 Typst 内容，将 #set page(flipped: true) 区域内的 #figure(..., kind: table)
+    替换为可跨页的裸 table，以解决表格溢出和重叠问题。
+
+    参数:
+    typst_content (str): Pandoc 生成的 Typst 内容。
+
+    返回:
+    str: 处理后的 Typst 内容。
+    """
+    lines = typst_content.split('\n')
+    result_lines = []
+    i = 0
+
+    while i < len(lines):
+        line = lines[i]
+
+        # 检测横向页面设置
+        if 'set page(flipped: true' in line:
+            result_lines.append(line)
+            i += 1
+
+            # 收集到下一个 #set page 之间的所有行
+            block_lines = []
+            while i < len(lines) and 'set page(' not in lines[i]:
+                block_lines.append(lines[i])
+                i += 1
+
+            # 在 block_lines 中查找 #figure( 并替换
+            new_block = []
+            j = 0
+            while j < len(block_lines):
+                bline = block_lines[j]
+
+                if bline.strip().startswith('#figure('):
+                    # 收集整个 figure 块直到匹配的 )
+                    figure_lines = [bline]
+                    depth = bline.count('(') - bline.count(')')
+                    j += 1
+                    while j < len(block_lines) and depth > 0:
+                        figure_lines.append(block_lines[j])
+                        depth += block_lines[j].count('(') - block_lines[j].count(')')
+                        j += 1
+
+                    figure_text = '\n'.join(figure_lines)
+
+                    if 'kind: table' in figure_text:
+                        # 找到 align(center)[#table( ... )]
+                        # 从 #figure( 后面的内容中提取
+                        inner_start = figure_text.find('align(center)[')
+                        if inner_start >= 0:
+                            # 找到 #table( 的开始
+                            table_start = figure_text.find('#table(', inner_start)
+                            if table_start >= 0:
+                                # 从 #table( 开始到 kind: table 之前
+                                kind_pos = figure_text.find(', kind: table', table_start)
+                                if kind_pos >= 0:
+                                    table_text = figure_text[table_start:kind_pos].rstrip()
+                                    # 移除末尾的 )] (来自 align(center)[...] 的闭合)
+                                    while table_text.endswith(')]') or table_text.endswith(')'):
+                                        if table_text.endswith(')]'):
+                                            table_text = table_text[:-2]
+                                        elif table_text.endswith(')'):
+                                            table_text = table_text[:-1]
+                                        else:
+                                            break
+                                    # 确保 table 的括号匹配
+                                    open_c = table_text.count('(')
+                                    close_c = table_text.count(')')
+                                    if close_c < open_c:
+                                        table_text += ')' * (open_c - close_c)
+                                    # 将固定百分比列宽替换为 auto，按内容自适应
+                                    def _replace_cols(m):
+                                        inner = m.group(0)
+                                        n = inner.count(',') + 1
+                                        return 'columns: (' + ', '.join(['auto'] * n) + ',)'
+                                    table_text = re.sub(
+                                        r'columns:\s*\([^)]+\)',
+                                        _replace_cols,
+                                        table_text,
+                                    )
+                                    new_block.append(table_text)
+                                    continue
+
+                    # 无法提取，保留原内容
+                    new_block.extend(figure_lines)
+
+                elif bline.strip().startswith('#table('):
+                    # 裸 table 块（已去掉 figure 包装），将固定列宽替换为 auto
+                    table_lines = [bline]
+                    depth = bline.count('(') - bline.count(')')
+                    j += 1
+                    while j < len(block_lines) and depth > 0:
+                        table_lines.append(block_lines[j])
+                        depth += block_lines[j].count('(') - block_lines[j].count(')')
+                        j += 1
+                    table_text = '\n'.join(table_lines)
+
+                    def _replace_cols_bare(m):
+                        inner = m.group(0)
+                        n = inner.count(',') + 1
+                        return 'columns: (' + ', '.join(['auto'] * n) + ',)'
+                    table_text = re.sub(
+                        r'columns:\s*\([^)]+\)',
+                        _replace_cols_bare,
+                        table_text,
+                    )
+                    new_block.append(table_text)
+                else:
+                    new_block.append(bline)
+                    j += 1
+
+            result_lines.extend(new_block)
+        else:
+            result_lines.append(line)
+            i += 1
+
+    return '\n'.join(result_lines)
 
 
 def remove_temp_file(file_path, file_label):
@@ -800,6 +1062,16 @@ def convert_markdown_to_pdf(input_md_file, output_pdf_file, typst_template):
 
         if not run_command(pandoc_command, get_resource_path(input_md_file)):
             return False
+
+        # 后处理 Typst 文件：将横向页面中的 figure 表格转为可跨页的裸 table
+        try:
+            with open(temp_typ_file, "r", encoding="utf-8") as f:
+                typst_content = f.read()
+            typst_content = postprocess_typst_for_landscape_tables(typst_content)
+            with open(temp_typ_file, "w", encoding="utf-8") as f:
+                f.write(typst_content)
+        except Exception as e:
+            print(f"警告: Typst 后处理失败: {e}")
 
         typst_command = [
             TYPST_EXE,
